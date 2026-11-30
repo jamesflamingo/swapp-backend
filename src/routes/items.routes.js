@@ -1,6 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const Item = require("../models/Item");
+const Item = require("../models/item");
 const authMiddleware = require("../middleware/auth.middleware");
 
 const router = express.Router();
