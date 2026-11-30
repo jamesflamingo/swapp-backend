@@ -1,6 +1,6 @@
 const express = require("express");
 const User = require("../models/User");
-const Item = require("../models/Item");
+const Item = require("../models/item");
 const Services = require("../models/services");
 const Request = require("../models/Request");
 const authMiddleware = require("../middleware/auth.middleware");
