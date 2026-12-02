@@ -7,41 +7,53 @@ const itemSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      minlength: 2
+      minlength: 2,
     },
 
     description: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
 
     category: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
 
     type: {
       type: String,
       required: true,
-      enum: ["exchange", "giveaway"]
+      enum: ["exchange", "giveaway"],
     },
 
     condition: {
       type: String,
       required: true,
-      enum: ["new", "like-new", "good", "fair", "poor"]
+      enum: ["new", "like-new", "good", "fair", "poor"],
+    },
+
+    imageUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    imagePublicId: {
+      type: String,
+      trim: true,
+      default: "",
     },
 
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true
-    }
+      required: true,
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
 
