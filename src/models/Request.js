@@ -32,6 +32,16 @@ const requestSchema = new mongoose.Schema(
       default: "open",
     },
 
+    imageUrl: {
+      type: String,
+      default: "",
+    },
+
+    imagePublicId: {
+      type: String,
+      default: "",
+    },
+
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

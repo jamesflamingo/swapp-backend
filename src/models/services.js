@@ -27,6 +27,16 @@ const serviceSchema = new mongoose.Schema(
       required: true,
     },
 
+    imageUrl: {
+      type: String,
+      default: "",
+    },
+
+    imagePublicId: {
+      type: String,
+      default: "",
+    },
+
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

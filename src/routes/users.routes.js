@@ -7,7 +7,7 @@ const Item = require("../models/item");
 const Services = require("../models/services");
 const Request = require("../models/Request");
 const authMiddleware = require("../middleware/auth.middleware");
-const upload = require("../middleware/upload.middleware");
+const { upload } = require("../middleware/upload.middleware");
 const cloudinary = require("../config/cloudinary.config");
 
 const router = express.Router();
