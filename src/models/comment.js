@@ -1,9 +1,7 @@
-
 const mongoose = require("mongoose");
 
 const commentSchema = new mongoose.Schema(
   {
-    // Generic reference to any item (item, service, or request)
     itemType: {
       type: String,
       enum: ["Item", "Service", "Request"],
@@ -39,6 +37,9 @@ const commentSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Disable casting for queries
+commentSchema.set("castForQuery", false);
 
 const Comment = mongoose.model("Comment", commentSchema);
 
