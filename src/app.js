@@ -31,9 +31,20 @@ app.use("/", indexRouter);
 app.use("/auth", authRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/items", itemsRouter);
-app.use("/api/items/:itemId/comments", commentsRouter);
 app.use("/api/services", servicesRoutes);
 app.use("/api/requests", requestsRoutes);
+app.use("/api/items/:itemId/comments", (req, res, next) => {
+  req.itemType = "Item";
+  next();
+}, commentsRouter);
+app.use("/api/services/:itemId/comments", (req, res, next) => {
+  req.itemType = "Service";
+  next();
+}, commentsRouter);
+app.use("/api/requests/:itemId/comments", (req, res, next) => {
+  req.itemType = "Request";
+  next();
+}, commentsRouter);
 
 // CENTRALIZED ERROR HANDLING
 app.use((error, req, res, next) => {

@@ -2,32 +2,31 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Comment = require("../models/comment");
-const Item = require("../models/item");
 const authMiddleware = require("../middleware/auth.middleware");
 
 const router = express.Router({ mergeParams: true });
 
-// GET ALL COMMENTS FOR AN ITEM, INCLUDING REPLIES
+// GET ALL COMMENTS FOR AN ITEM/SERVICE/REQUEST, INCLUDING REPLIES
 router.get("/", async (req, res, next) => {
   try {
     const { itemId } = req.params;
+    const itemType = req.itemType;
 
     if (!mongoose.Types.ObjectId.isValid(itemId)) {
       return res.status(400).json({
-        message: "Invalid Item ID",
+        message: "Invalid ID",
       });
     }
 
-    const item = await Item.findById(itemId);
-
-    if (!item) {
-      return res.status(404).json({
-        message: "Item not found",
+    if (!itemType || !["Item", "Service", "Request"].includes(itemType)) {
+      return res.status(400).json({
+        message: "Invalid item type",
       });
     }
 
     const comments = await Comment.find({
-      item: itemId,
+      itemId,
+      itemType,
       parentComment: null,
     })
       .populate("author", "name")
@@ -38,7 +37,8 @@ router.get("/", async (req, res, next) => {
 
     const replies = commentIds.length
       ? await Comment.find({
-          item: itemId,
+          itemId,
+          itemType,
           parentComment: { $in: commentIds },
         })
           .populate("author", "name")
@@ -73,19 +73,18 @@ router.get("/", async (req, res, next) => {
 router.post("/", authMiddleware, async (req, res, next) => {
   try {
     const { itemId } = req.params;
+    const itemType = req.itemType;
     const { content, parentComment } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(itemId)) {
       return res.status(400).json({
-        message: "Invalid Item ID",
+        message: "Invalid ID",
       });
     }
 
-    const item = await Item.findById(itemId);
-
-    if (!item) {
-      return res.status(404).json({
-        message: "Item not found",
+    if (!itemType || !["Item", "Service", "Request"].includes(itemType)) {
+      return res.status(400).json({
+        message: "Invalid item type",
       });
     }
 
@@ -108,7 +107,8 @@ router.post("/", authMiddleware, async (req, res, next) => {
 
       const parent = await Comment.findOne({
         _id: parentComment,
-        item: itemId,
+        itemId,
+        itemType,
         parentComment: null,
       });
 
@@ -120,7 +120,8 @@ router.post("/", authMiddleware, async (req, res, next) => {
     }
 
     const newComment = await Comment.create({
-      item: itemId,
+      itemId,
+      itemType,
       author: req.user.id,
       content: content.trim(),
       parentComment: parentComment || null,
@@ -138,6 +139,7 @@ router.post("/", authMiddleware, async (req, res, next) => {
 router.delete("/:commentId", authMiddleware, async (req, res, next) => {
   try {
     const { itemId, commentId } = req.params;
+    const itemType = req.itemType;
 
     if (
       !mongoose.Types.ObjectId.isValid(itemId) ||
@@ -148,9 +150,16 @@ router.delete("/:commentId", authMiddleware, async (req, res, next) => {
       });
     }
 
+    if (!itemType || !["Item", "Service", "Request"].includes(itemType)) {
+      return res.status(400).json({
+        message: "Invalid item type",
+      });
+    }
+
     const comment = await Comment.findOne({
       _id: commentId,
-      item: itemId,
+      itemId,
+      itemType,
     });
 
     if (!comment) {

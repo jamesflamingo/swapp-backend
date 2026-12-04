@@ -3,9 +3,15 @@ const mongoose = require("mongoose");
 
 const commentSchema = new mongoose.Schema(
   {
-    item: {
+    // Generic reference to any item (item, service, or request)
+    itemType: {
+      type: String,
+      enum: ["Item", "Service", "Request"],
+      required: true,
+    },
+
+    itemId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Item",
       required: true,
     },
 
