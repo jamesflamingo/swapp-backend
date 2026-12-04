@@ -12,7 +12,13 @@ router.get("/", async (req, res, next) => {
     const { itemId } = req.params;
     const itemType = req.itemType;
 
-    if (!mongoose.Types.ObjectId.isValid(itemId)) {
+    // Allow special global page IDs or valid ObjectIds
+    const isValidId = mongoose.Types.ObjectId.isValid(itemId) || 
+                      itemId === "services-page" || 
+                      itemId === "requests-page" || 
+                      itemId === "items-page";
+
+    if (!isValidId) {
       return res.status(400).json({
         message: "Invalid ID",
       });
@@ -76,7 +82,13 @@ router.post("/", authMiddleware, async (req, res, next) => {
     const itemType = req.itemType;
     const { content, parentComment } = req.body || {};
 
-    if (!mongoose.Types.ObjectId.isValid(itemId)) {
+    // Allow special global page IDs or valid ObjectIds
+    const isValidId = mongoose.Types.ObjectId.isValid(itemId) || 
+                      itemId === "services-page" || 
+                      itemId === "requests-page" || 
+                      itemId === "items-page";
+
+    if (!isValidId) {
       return res.status(400).json({
         message: "Invalid ID",
       });
@@ -141,10 +153,14 @@ router.delete("/:commentId", authMiddleware, async (req, res, next) => {
     const { itemId, commentId } = req.params;
     const itemType = req.itemType;
 
-    if (
-      !mongoose.Types.ObjectId.isValid(itemId) ||
-      !mongoose.Types.ObjectId.isValid(commentId)
-    ) {
+    // Allow special global page IDs or valid ObjectIds for itemId
+    // But commentId must always be a valid ObjectId
+    const isValidItemId = mongoose.Types.ObjectId.isValid(itemId) || 
+                          itemId === "services-page" || 
+                          itemId === "requests-page" || 
+                          itemId === "items-page";
+
+    if (!isValidItemId || !mongoose.Types.ObjectId.isValid(commentId)) {
       return res.status(400).json({
         message: "Invalid ID",
       });
