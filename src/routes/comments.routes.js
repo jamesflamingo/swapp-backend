@@ -1,10 +1,14 @@
 
 const express = require("express");
 const mongoose = require("mongoose");
-const Comment = require("../models/comment");
 const authMiddleware = require("../middleware/auth.middleware");
 
 const router = express.Router({ mergeParams: true });
+
+// Get database connection directly without Mongoose schema casting
+function getDB() {
+  return mongoose.connection.db;
+}
 
 // GET ALL COMMENTS FOR AN ITEM/SERVICE/REQUEST, INCLUDING REPLIES
 router.get("/", async (req, res, next) => {
@@ -30,37 +34,68 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    const comments = await Comment.find({
-      itemId,
+    const db = getDB();
+    const commentsCollection = db.collection('comments');
+
+    // For non-string IDs, convert to ObjectId
+    let queryItemId = itemId;
+    if (mongoose.Types.ObjectId.isValid(itemId)) {
+      queryItemId = new mongoose.Types.ObjectId(itemId);
+    }
+
+    const comments = await commentsCollection.find({
+      itemId: queryItemId,
       itemType,
       parentComment: null,
-    })
-      .populate("author", "name")
-      .sort({ createdAt: 1 })
-      .lean();
+    }).toArray();
 
+    // Populate authors
+    if (comments.length > 0) {
+      const authorIds = comments.map(c => c.author);
+      const usersCollection = db.collection("users");
+      const authors = await usersCollection.find({ _id: { $in: authorIds } }).toArray();
+      const authorsMap = new Map(authors.map(a => [a._id.toString(), { name: a.name }]));
+
+      comments.forEach(c => {
+        c.author = authorsMap.get(c.author.toString()) || { name: "Unknown" };
+      });
+    }
+
+    comments.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+
+    // Get replies
     const commentIds = comments.map((comment) => comment._id);
+    let replies = [];
+    
+    if (commentIds.length > 0) {
+      replies = await commentsCollection.find({
+        itemId: queryItemId,
+        itemType,
+        parentComment: { $in: commentIds },
+      }).toArray();
 
-    const replies = commentIds.length
-      ? await Comment.find({
-          itemId,
-          itemType,
-          parentComment: { $in: commentIds },
-        })
-          .populate("author", "name")
-          .sort({ createdAt: 1 })
-          .lean()
-      : [];
+      // Populate authors for replies
+      if (replies.length > 0) {
+        const replyAuthorIds = replies.map(r => r.author);
+        const usersCollection = db.collection("users");
+        const replyAuthors = await usersCollection.find({ _id: { $in: replyAuthorIds } }).toArray();
+        const replyAuthorsMap = new Map(replyAuthors.map(a => [a._id.toString(), { name: a.name }]));
 
+        replies.forEach(r => {
+          r.author = replyAuthorsMap.get(r.author.toString()) || { name: "Unknown" };
+        });
+      }
+
+      replies.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    }
+
+    // Build result with replies
     const repliesByParent = new Map();
-
     replies.forEach((reply) => {
       const parentId = reply.parentComment.toString();
-
       if (!repliesByParent.has(parentId)) {
         repliesByParent.set(parentId, []);
       }
-
       repliesByParent.get(parentId).push(reply);
     });
 
@@ -110,6 +145,16 @@ router.post("/", authMiddleware, async (req, res, next) => {
       });
     }
 
+    const db = getDB();
+    const commentsCollection = db.collection('comments');
+
+    // For non-string IDs, convert to ObjectId
+    let queryItemId = itemId;
+    if (mongoose.Types.ObjectId.isValid(itemId)) {
+      queryItemId = new mongoose.Types.ObjectId(itemId);
+    }
+
+    // Validate parent comment if provided
     if (parentComment) {
       if (!mongoose.Types.ObjectId.isValid(parentComment)) {
         return res.status(400).json({
@@ -117,9 +162,9 @@ router.post("/", authMiddleware, async (req, res, next) => {
         });
       }
 
-      const parent = await Comment.findOne({
-        _id: parentComment,
-        itemId,
+      const parent = await commentsCollection.findOne({
+        _id: new mongoose.Types.ObjectId(parentComment),
+        itemId: queryItemId,
         itemType,
         parentComment: null,
       });
@@ -131,15 +176,26 @@ router.post("/", authMiddleware, async (req, res, next) => {
       }
     }
 
-    const newComment = await Comment.create({
-      itemId,
+    // Create new comment
+    const result = await commentsCollection.insertOne({
+      itemId: queryItemId,
       itemType,
-      author: req.user.id,
+      author: new mongoose.Types.ObjectId(req.user.id),
       content: content.trim(),
-      parentComment: parentComment || null,
+      parentComment: parentComment ? new mongoose.Types.ObjectId(parentComment) : null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
 
-    await newComment.populate("author", "name");
+    // Get the created comment with populated author
+    const newComment = await commentsCollection.findOne({ _id: result.insertedId });
+    
+    // Populate author
+    if (newComment) {
+      const usersCollection = db.collection("users");
+      const author = await usersCollection.findOne({ _id: newComment.author });
+      newComment.author = { name: author?.name || "Unknown" };
+    }
 
     return res.status(201).json(newComment);
   } catch (error) {
@@ -172,9 +228,18 @@ router.delete("/:commentId", authMiddleware, async (req, res, next) => {
       });
     }
 
-    const comment = await Comment.findOne({
-      _id: commentId,
-      itemId,
+    const db = getDB();
+    const commentsCollection = db.collection('comments');
+
+    // For non-string IDs, convert to ObjectId
+    let queryItemId = itemId;
+    if (mongoose.Types.ObjectId.isValid(itemId)) {
+      queryItemId = new mongoose.Types.ObjectId(itemId);
+    }
+
+    const comment = await commentsCollection.findOne({
+      _id: new mongoose.Types.ObjectId(commentId),
+      itemId: queryItemId,
       itemType,
     });
 
@@ -190,14 +255,14 @@ router.delete("/:commentId", authMiddleware, async (req, res, next) => {
       });
     }
 
-    // Delete replies when their parent comment is deleted.
+    // Delete replies when their parent comment is deleted
     if (!comment.parentComment) {
-      await Comment.deleteMany({
+      await commentsCollection.deleteMany({
         parentComment: comment._id,
       });
     }
 
-    await comment.deleteOne();
+    await commentsCollection.deleteOne({ _id: comment._id });
 
     return res.status(200).json({
       message: "Comment deleted successfully",
